@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "branches": ["agent-sandbox"],
+  "workdir": ".",
+  "setup": "true",
+  "commands": {
+    "unit": "python3 -m unittest discover -s tests -p 'test_*.py'",
+    "slack": "PYTHONPATH=. python3 tests/slack_roundtrip.py",
+    "github": "python3 tests/github_roundtrip.py"
+  }
+}
