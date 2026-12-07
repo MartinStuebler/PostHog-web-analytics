@@ -1,4 +1,4 @@
-"""Post through digest.post_to_slack, then verify the exact run id with Slack Web API."""
+"""Read a run-scoped Drive brief, post it through digest, then verify Slack readback."""
 import json
 import os
 import sys
@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 import digest
+import drive_client
 
 
 def api(url, data=None):
@@ -32,21 +33,38 @@ def block_text(message):
 
 def main():
     run_id = os.environ["RUN_ID"]
-    message = f"agent-sandbox Slack round trip run_id={run_id}"
-    digest.post_to_slack([{"type": "section", "text": {"type": "mrkdwn", "text": message}}], os.environ["SLACK_WEBHOOK_URL"])
-    channel = urllib.parse.quote(os.environ["SLACK_CHANNEL_ID"], safe="")
-    for _ in range(6):
-        result = api(f"https://slack.com/api/conversations.history?channel={channel}&limit=100")
-        if any(run_id in block_text(item) for item in result.get("messages", [])):
-            print(f"Slack readback verified run_id={run_id}")
-            return 0
-        time.sleep(2)
-    raise RuntimeError(f"Slack did not return exact run_id={run_id}")
+    access_token = os.environ["GOOGLE_DRIVE_ACCESS_TOKEN"]
+    folder_id = os.environ["GOOGLE_DRIVE_TEST_FOLDER_ID"]
+    created = None
+    try:
+        source_text = f"Agent Sandbox Drive to Slack run_id={run_id}"
+        created = drive_client.create_text_file(f"agent-sandbox-slack-{run_id}.txt", source_text, folder_id, access_token)
+        drive_context = drive_client.read_text_file(created["id"], access_token)
+        blocks = digest.build_blocks(
+            {"day": "integration test", "visitors": 1, "pageviews": 1},
+            1,
+            None,
+            [],
+            drive_context=drive_context,
+        )
+        digest.post_to_slack(blocks, os.environ["SLACK_WEBHOOK_URL"])
+        channel = urllib.parse.quote(os.environ["SLACK_CHANNEL_ID"], safe="")
+        for _ in range(6):
+            result = api(f"https://slack.com/api/conversations.history?channel={channel}&limit=100")
+            if any(run_id in block_text(item) for item in result.get("messages", [])):
+                print(f"Drive to Slack readback verified run_id={run_id}")
+                return 0
+            time.sleep(2)
+        raise RuntimeError(f"Slack did not return exact Drive run_id={run_id}")
+    finally:
+        if created and created.get("id"):
+            drive_client.trash_file(created["id"], access_token)
+            print(f"Google Drive trashed run_id={run_id}")
 
 
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (KeyError, urllib.error.HTTPError, urllib.error.URLError, RuntimeError) as error:
+    except (KeyError, urllib.error.HTTPError, urllib.error.URLError, drive_client.DriveError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         raise SystemExit(1)

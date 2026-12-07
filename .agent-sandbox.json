@@ -3,6 +3,7 @@
   "branches": ["agent-sandbox"],
   "workdir": ".",
   "setup": "true",
+  "connections": ["google-drive"],
   "commands": {
     "unit": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "slack": "PYTHONPATH=. python3 tests/slack_roundtrip.py",

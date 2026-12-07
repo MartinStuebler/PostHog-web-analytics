@@ -3,6 +3,8 @@
 Secrets come from the environment:
   POSTHOG_API_KEY    personal API key, scope `query:read`
   SLACK_WEBHOOK_URL  Slack incoming webhook for the target channel
+  GOOGLE_DRIVE_ACCESS_TOKEN and GOOGLE_DRIVE_DIGEST_FILE_ID are optional together.
+                         When both are set, the digest includes the named Drive file.
 """
 
 # PostHog project

@@ -1,6 +1,6 @@
 # PostHog web analytics → Slack
 
-Posts a three-line daily digest for **noriagentic.com** into Slack at 9am Eastern.
+Posts a three-line daily digest for **noriagentic.com** into Slack at 9am Eastern. It can also append a short, approved briefing from Google Drive.
 
 Python standard library only. No dependencies, no build step, no server.
 
@@ -27,6 +27,8 @@ When nothing was recorded, the whole message becomes an alarm:
 
 > 🔴 **noriagentic.com** recorded no visitors yesterday.
 > Either traffic genuinely stopped or the snippet is no longer firing.
+
+When a Drive briefing is configured, it appears as a separate Slack block after the analytics digest. This is for a short decision or campaign context, not a report dump.
 
 ---
 
@@ -68,6 +70,19 @@ Secret **names** may only contain letters, numbers and underscores. Copying a na
 
 Target channel is `C0BGDN7PK3K` in the `tilework-tech` workspace.
 
+### Optional Google Drive briefing
+
+Set these two values together in the process that runs `digest.py`:
+
+| Variable | Purpose |
+|---|---|
+| `GOOGLE_DRIVE_ACCESS_TOKEN` | Short-lived OAuth access token for the approved Drive test account |
+| `GOOGLE_DRIVE_DIGEST_FILE_ID` | File ID of one approved Google Doc, text, or JSON briefing |
+
+The reader accepts Google Docs, UTF-8 text files, and JSON only. It rejects empty files, binary files, and content over 2,800 characters. Drive text is escaped before it reaches Slack, so it cannot create Slack mentions or markup.
+
+Do not put a long-lived Drive token in this public repo or in the scheduled GitHub Action. The Agent Sandbox receives a run-scoped token from its Google OAuth connection. Its Drive-to-Slack verification creates a run-scoped text file in the configured test folder, reads it through the production Drive client, posts the resulting block through `digest.post_to_slack()`, verifies the exact run ID through Slack's Web API, then trashes the file.
+
 ---
 
 ## Configuration
@@ -106,6 +121,18 @@ python3 digest.py --dry-run
 That prints the exact message text. Add `SLACK_WEBHOOK_URL` and drop `--dry-run` to post for real.
 
 Needs Python 3.9 or newer.
+
+### Agent Sandbox verification
+
+The sandbox contract on branch `agent-sandbox` requires `google-drive`. Once the Google-run gate is enabled, the runner supplies `GOOGLE_DRIVE_ACCESS_TOKEN` and `GOOGLE_DRIVE_TEST_FOLDER_ID` to the disposable sandbox. It runs:
+
+```bash
+PYTHONPATH=. python3 tests/slack_roundtrip.py
+```
+
+That is the real Drive-to-Slack check. It creates only a run-scoped test document and cleans it up in `finally`. The standalone `tests/drive_roundtrip.py` remains the narrower Drive create/read/trash check.
+
+At present, the Render worker intentionally rejects queued Google Drive runs until the credential-broker milestone is approved. This repo is ready for that gate to lift, but a live sandbox run is not yet permitted by the orchestrator.
 
 ---
 

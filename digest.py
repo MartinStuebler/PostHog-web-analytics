@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 
 import config
+import drive_client
 import posthog_client as ph
 
 
@@ -44,9 +45,13 @@ def _comparison(visitors: int, baseline: float | None) -> str:
     return f"{direction} the 7-day average of {rounded}."
 
 
-def build_blocks(totals, baseline, top_page, campaigns) -> list[dict]:
+def _slack_safe_text(value: str) -> str:
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_blocks(totals, baseline, top_page, campaigns, drive_context: dict | None = None) -> list[dict]:
     if not totals or not totals.get("visitors"):
-        return [{
+        blocks = [{
             "type": "section",
             "text": {
                 "type": "mrkdwn",
@@ -56,6 +61,7 @@ def build_blocks(totals, baseline, top_page, campaigns) -> list[dict]:
                 ),
             },
         }]
+        return _add_drive_context(blocks, drive_context)
 
     lines = [
         f"*{config.SITE_HOST} · {_pretty_day(totals['day'])}*",
@@ -80,7 +86,37 @@ def build_blocks(totals, baseline, top_page, campaigns) -> list[dict]:
     else:
         lines.append("No tagged campaigns landed.")
 
-    return [{"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(lines)}}]
+    blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(lines)}}]
+    return _add_drive_context(blocks, drive_context)
+
+
+def _add_drive_context(blocks: list[dict], drive_context: dict | None) -> list[dict]:
+    if not drive_context:
+        return blocks
+    name = _slack_safe_text(str(drive_context["name"]))
+    text = _slack_safe_text(str(drive_context["text"]))
+    return blocks + [{
+        "type": "section",
+        "text": {"type": "mrkdwn", "text": f"*Google Drive: {name}*\n{text}"},
+    }]
+
+
+def load_drive_context() -> dict | None:
+    access_token = os.environ.get("GOOGLE_DRIVE_ACCESS_TOKEN")
+    file_id = os.environ.get("GOOGLE_DRIVE_DIGEST_FILE_ID")
+    if not file_id:
+        return None
+    if not access_token:
+        raise RuntimeError("GOOGLE_DRIVE_ACCESS_TOKEN is required when GOOGLE_DRIVE_DIGEST_FILE_ID is set")
+    return drive_client.read_text_file(file_id, access_token)
+
+
+def render_blocks(blocks: list[dict]) -> str:
+    return "\n\n".join(
+        block.get("text", {}).get("text", "")
+        for block in blocks
+        if isinstance(block.get("text"), dict)
+    )
 
 
 def post_to_slack(blocks: list[dict], webhook: str) -> None:
@@ -111,10 +147,11 @@ def main() -> int:
     top_page = ph.top_page_excluding_home(api_key)
     campaigns = ph.tagged_campaigns(api_key)
 
-    blocks = build_blocks(totals, baseline, top_page, campaigns)
+    drive_context = load_drive_context()
+    blocks = build_blocks(totals, baseline, top_page, campaigns, drive_context)
 
     if dry_run:
-        print(blocks[0]["text"]["text"])
+        print(render_blocks(blocks))
         return 0
 
     webhook = os.environ.get("SLACK_WEBHOOK_URL")
