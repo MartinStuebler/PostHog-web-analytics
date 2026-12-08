@@ -1,15 +1,14 @@
 {
   "version": 1,
-  "branches": ["agent-sandbox"],
+  "branches": ["drive-only-rehearsal"],
   "workdir": ".",
   "setup": "true",
-  "connections": ["google-drive", "salesforce"],
+  "connections": ["google-drive"],
   "protected": ["tests/**"],
   "commands": {
     "unit": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "slack": "PYTHONPATH=. python3 tests/slack_roundtrip.py",
     "github": "python3 tests/github_roundtrip.py",
-    "drive": "PYTHONPATH=. python3 tests/drive_roundtrip.py",
-    "salesforce": "PYTHONPATH=. python3 tests/salesforce_roundtrip.py"
+    "drive": "PYTHONPATH=. python3 tests/drive_roundtrip.py"
   }
 }
