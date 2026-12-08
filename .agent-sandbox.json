@@ -3,11 +3,12 @@
   "branches": ["agent-sandbox"],
   "workdir": ".",
   "setup": "true",
-  "connections": ["google-drive"],
+  "connections": ["google-drive", "salesforce"],
   "commands": {
     "unit": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "slack": "PYTHONPATH=. python3 tests/slack_roundtrip.py",
     "github": "python3 tests/github_roundtrip.py",
-    "drive": "PYTHONPATH=. python3 tests/drive_roundtrip.py"
+    "drive": "PYTHONPATH=. python3 tests/drive_roundtrip.py",
+    "salesforce": "PYTHONPATH=. python3 tests/salesforce_roundtrip.py"
   }
 }
