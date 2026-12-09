@@ -127,10 +127,10 @@ Needs Python 3.9 or newer.
 The sandbox contract on branch `agent-sandbox` requires Google Drive and Salesforce test connections. The runner supplies short-lived, run-scoped credentials only to the disposable sandbox. It runs:
 
 ```bash
-PYTHONPATH=. python3 tests/slack_roundtrip.py
+PYTHONPATH=. python3 tests/drive_roundtrip.py
 ```
 
-That is the real Drive-to-Slack check. It creates only a run-scoped test document and cleans it up in `finally`. The standalone `tests/drive_roundtrip.py` remains the narrower Drive create/read/trash check.
+That Drive check creates, reads, and trashes only a run-scoped test document. The Slack and GitHub round-trip commands are not activated by this sandbox contract.
 
 The Salesforce check runs `PYTHONPATH=. python3 tests/salesforce_roundtrip.py`. It creates one Account named with the run ID in the Salesforce test org, reads it back, then deletes it in `finally`. It never targets production data.
 
